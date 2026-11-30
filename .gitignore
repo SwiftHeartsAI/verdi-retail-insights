@@ -1,0 +1,19 @@
+# Secrets: never commit real Azure keys
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Generated database (rebuild with: python generate_data.py)
+data/*.db
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# Local Claude Code settings
+.claude/
