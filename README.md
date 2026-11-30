@@ -1,0 +1,149 @@
+# Retail Insights Assistant: Verdi Home and Style
+
+Ask a question about sales in plain English and get a one-sentence answer, a table and a
+chart in seconds.
+
+> Verdi Home and Style is a fictional off-price apparel and home retailer with 10 Florida
+> stores. All data in this project is synthetic.
+
+## The business problem
+
+Store managers and merchandisers make daily decisions on stock, markdowns and staffing, but
+their questions often wait in a queue for an analyst or a scheduled report:
+
+- *"Which categories drove revenue last quarter?"*
+- *"Which stores are slipping this month?"*
+- *"Which brands are we marking down hardest?"*
+
+By the time the report arrives, the moment to act may have passed. The Retail Insights
+Assistant lets people ask those questions directly, in their own words, and get an answer
+they can check, without writing SQL and without access to change any data.
+
+## How it works
+
+```
+ "Which stores had the biggest drop in sales month over month?"
+                         |
+                         v
+ 1. Azure OpenAI gets the question + a description of the tables
+    (no sales data) and writes a SQLite SELECT query
+                         |
+                         v
+ 2. Safety layer checks the query is a single read-only SELECT
+                         |
+                         v
+ 3. Query runs on a read-only connection, max 500 rows, 5-second limit
+                         |
+                         v
+ 4. Azure OpenAI reads the first rows of the result and writes a
+    1-2 sentence answer
+                         |
+                         v
+ 5. App shows: answer  ·  automatic bar/line chart  ·  table  ·  the SQL
+```
+
+- If the model writes a query with a mistake (for example a wrong column name), the error
+  is sent back once so the model can correct itself.
+- The chart type is chosen automatically: a **line chart** for anything over time, a
+  **bar chart** for rankings, and the table alone when a chart wouldn't help.
+- **Demo mode** uses pre-written, tested queries for the five example questions, so the
+  demo works with no internet or Azure connection. The app also falls back to demo mode
+  automatically if Azure can't be reached.
+
+## Safety measures
+
+Layered so that no single check has to be perfect:
+
+| Layer | What it does |
+|---|---|
+| Query text check | Exactly one statement; must start with `SELECT` or `WITH`; blocks `INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `CREATE`, `ATTACH`, `PRAGMA` and similar; no comments |
+| Read-only database file | Opened in SQLite read-only mode with `query_only` switched on, so writes fail even if a check were missed |
+| Database permission check | SQLite's authorizer approves every operation; only reads and functions are allowed |
+| Row limit | At most 500 rows are returned; the app says when results were cut off |
+| Time limit | Queries running longer than 5 seconds are cancelled |
+| Transparency | The SQL behind every answer is shown in an expandable section so users can check it |
+| Data minimisation | The model sees the table structure and, for the summary, only the first 50 result rows |
+| Secrets | Azure settings live in `.env`, which is gitignored |
+
+`tests/` proves dangerous queries are rejected, including a simulated model that tries to
+delete data.
+
+## The data
+
+`generate_data.py` builds `data/verdi_retail.db` (about 45 MB, fixed random seed):
+
+| Table | Contents |
+|---|---|
+| `stores` | 10 stores in 5 regions: Tampa Bay, Southwest FL, Central FL, Southeast FL, North FL |
+| `products` | 300 products across Apparel (Women's, Men's, Kids, Shoes, Accessories) and Home (Bedding, Bath, Kitchen, Decor, Outdoor), with brand, compare-at and ticket price |
+| `sales` | ~486,000 daily rows, 1 Dec 2025 to 30 Nov 2026: units, gross revenue, discount, net revenue |
+
+Realistic patterns are built in: a holiday peak and Black Friday spike, the Florida winter
+season lift, a summer dip, back-to-school for Kids and Shoes, end-of-season clearance
+markdowns, and a few store-level stories (a Fort Myers remodel dip in November, a
+Jacksonville storm closure in September).
+
+## How to run it
+
+Requires Python 3.11 to 3.13.
+
+```bash
+python3.13 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python generate_data.py
+```
+
+To use Azure OpenAI, copy the example settings file and fill in your values:
+
+```bash
+cp .env.example .env
+```
+
+| Setting | Example |
+|---|---|
+| `AZURE_OPENAI_ENDPOINT` | `https://your-resource.openai.azure.com/` |
+| `AZURE_OPENAI_API_KEY` | your key |
+| `AZURE_OPENAI_DEPLOYMENT` | your deployment name, e.g. `gpt-4o-mini` |
+| `AZURE_OPENAI_API_VERSION` | `2024-10-21` |
+
+Then start the app:
+
+```bash
+streamlit run app.py
+```
+
+Without `.env`, the app opens in demo mode and the five example questions still work.
+
+Run the tests:
+
+```bash
+pytest -q
+```
+
+## Project layout
+
+```
+app.py                    Streamlit screen: question box, examples, answer, chart, table, SQL
+generate_data.py          Builds the synthetic SQLite database
+insights/
+  pipeline.py             The flow for one question (generate, check, run, summarise)
+  llm.py                  Azure OpenAI calls and prompts
+  sql_guard.py            Safety checks and read-only query execution
+  schema.py               Table descriptions and business glossary sent to the model
+  charts.py               Automatic bar/line chart choice
+  demo_answers.py         Pre-written queries for the example questions (demo mode)
+tests/                    Safety and pipeline tests
+```
+
+## Limitations and next steps
+
+- **Real data:** point the same flow at a read-only replica or warehouse view (for example
+  Azure SQL or Synapse) instead of SQLite.
+- **Access control:** sign-in with Microsoft Entra ID, and limit each user to their own
+  stores or region.
+- **Audit trail:** log every question, generated query and answer for review.
+- **Quality:** build a set of benchmark questions with known answers and check accuracy
+  whenever the prompt or model changes.
+- **Business definitions:** grow the glossary (fiscal calendar, comp-store rules, margin)
+  with the merchandising team.
