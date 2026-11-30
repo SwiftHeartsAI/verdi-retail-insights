@@ -121,6 +121,24 @@ Run the tests:
 pytest -q
 ```
 
+## Deploying to Streamlit Community Cloud
+
+1. At [share.streamlit.io](https://share.streamlit.io), choose **Create app** and pick this
+   repository, branch `main`, main file `app.py`. Under **Advanced settings**, choose
+   Python 3.13.
+2. In **Advanced settings → Secrets**, paste your Azure settings in TOML format (they are
+   stored by Streamlit, never in git):
+
+   ```toml
+   AZURE_OPENAI_ENDPOINT = "https://your-resource.openai.azure.com/"
+   AZURE_OPENAI_API_KEY = "your-key"
+   AZURE_OPENAI_DEPLOYMENT = "your-deployment"
+   AZURE_OPENAI_API_VERSION = "2024-10-21"
+   ```
+3. Deploy. On first start the app builds the sample database itself (about 10 seconds).
+
+Without secrets, the deployed app runs in demo mode.
+
 ## Project layout
 
 ```

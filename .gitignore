@@ -17,3 +17,6 @@ data/*.db
 
 # Local Claude Code settings
 .claude/
+
+# Streamlit secrets (Azure key when testing deployment settings locally)
+.streamlit/secrets.toml

@@ -16,7 +16,11 @@ Run:  streamlit run app.py
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 import time
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -54,11 +58,22 @@ st.markdown(
 )
 
 # --------------------------------------------------------------------------
-# Make sure the data exists
+# Make sure the data exists. The database is not stored in git, so on a fresh
+# deployment (e.g. Streamlit Community Cloud) it is built on first start.
 # --------------------------------------------------------------------------
 if not DB_PATH.exists():
-    st.error("The sample database was not found. Run `python generate_data.py` first, then refresh.")
-    st.stop()
+    with st.spinner("First start: building the sample database (about 10 seconds)..."):
+        subprocess.run([sys.executable, str(Path(__file__).parent / "generate_data.py")], check=True)
+
+# --------------------------------------------------------------------------
+# Azure settings: from .env locally, or from Streamlit secrets when deployed
+# --------------------------------------------------------------------------
+try:
+    for _name in [*llm.REQUIRED_SETTINGS, "AZURE_OPENAI_API_VERSION"]:
+        if _name in st.secrets and not os.getenv(_name):
+            os.environ[_name] = str(st.secrets[_name])
+except Exception:
+    pass  # no secrets file locally, which is fine: .env is used instead
 
 schema = get_schema_context(DB_PATH)
 azure_ready = llm.is_configured()
