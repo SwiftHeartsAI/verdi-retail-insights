@@ -34,24 +34,60 @@ from insights.schema import get_schema_context
 from insights.sql_guard import MAX_ROWS
 
 st.set_page_config(page_title="Retail Insights Assistant | Verdi Home and Style",
-                   page_icon="🌿", layout="wide")
+                   layout="wide")
 
 # --------------------------------------------------------------------------
-# Light styling: brand header and answer card
+# Upscale styling: serif headings, ink and navy palette, square-cornered
+# controls, thin rules. Fonts fall back to Georgia / system sans if offline.
 # --------------------------------------------------------------------------
 st.markdown(
     """
     <style>
-      .block-container {padding-top: 3.5rem; max-width: 1200px;}
-      .verdi-header {display:flex; align-items:baseline; gap:.75rem; margin-bottom:.25rem;}
-      .verdi-brand {font-size:.85rem; letter-spacing:.12em; text-transform:uppercase;
-                    color:#1b7f5f; font-weight:700;}
-      h1.verdi-title {font-size:2.2rem; font-weight:700; margin:0; padding:0;}
-      .verdi-sub {color:#5b6b64; margin-bottom:1.25rem;}
-      .answer-card {background:#eef6f2; border-left:5px solid #1b7f5f; border-radius:8px;
-                    padding:1rem 1.25rem; font-size:1.1rem; line-height:1.5; margin:.5rem 0 1rem;}
-      div[data-testid="stButton"] button {min-height:3.6rem; height:100%;}
-      div[data-testid="stButton"] button p {white-space:normal; line-height:1.3; text-align:center;}
+      @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap');
+
+      :root {--ink:#1a1a1a; --navy:#1f2a44; --stone:#f5f2ec; --muted:#6b6b6b;
+             --rule:#e4dfd6; --gold:#a8854f;}
+      html, body, [class*="css"], .stMarkdown, button, input {font-family:'Inter', system-ui, sans-serif;}
+      .block-container {padding-top: 3rem; max-width: 1200px;}
+
+      /* Header */
+      .verdi-brand {font-family:'Cormorant Garamond', Georgia, serif; font-size:1rem;
+                    letter-spacing:.32em; text-transform:uppercase; color:var(--ink);
+                    font-weight:600; margin-bottom:.35rem;}
+      .verdi-brand span {color:var(--gold);}
+      h1.verdi-title {font-family:'Cormorant Garamond', Georgia, serif; font-size:3rem;
+                      font-weight:500; letter-spacing:-.01em; color:var(--ink);
+                      margin:0; padding:0; line-height:1.1;}
+      .verdi-sub {color:var(--muted); font-size:1.02rem; margin:.5rem 0 1.25rem;}
+      .verdi-rule {border:0; border-top:1px solid var(--rule); margin:0 0 1.5rem;}
+      .verdi-label {font-size:.72rem; letter-spacing:.18em; text-transform:uppercase;
+                    color:var(--muted); font-weight:600; margin-bottom:.5rem;}
+      h4 {font-family:'Cormorant Garamond', Georgia, serif !important; font-weight:600 !important;
+          font-size:1.6rem !important;}
+
+      /* Answer card */
+      .answer-card {background:var(--stone); border-left:3px solid var(--navy); border-radius:0;
+                    padding:1.1rem 1.4rem; font-size:1.08rem; line-height:1.6; color:var(--ink);
+                    margin:.5rem 0 1.25rem;}
+
+      /* Example buttons: outlined, square, fill navy on hover */
+      div[data-testid="stButton"] button {min-height:4.2rem; width:100%; border-radius:2px;
+            border:1px solid var(--ink); background:#fff; color:var(--ink); transition:all .15s;}
+      div[data-testid="stButton"] button:hover {background:var(--navy); border-color:var(--navy); color:#fff;}
+      div[data-testid="stButton"] button p {white-space:normal; line-height:1.3; text-align:center;
+            font-size:.9rem;}
+
+      /* Ask button and question box */
+      div[data-testid="stFormSubmitButton"] button {border-radius:2px; background:var(--navy);
+            border-color:var(--navy); letter-spacing:.14em; text-transform:uppercase; font-weight:600;}
+      div[data-testid="stFormSubmitButton"] button:hover {background:var(--ink); border-color:var(--ink);}
+      div[data-testid="stTextInput"] div[data-baseweb="input"] {border-radius:2px;}
+
+      /* Sidebar */
+      section[data-testid="stSidebar"] {border-right:1px solid var(--rule);}
+      .side-brand {font-family:'Cormorant Garamond', Georgia, serif; font-size:1.35rem;
+                   letter-spacing:.2em; text-transform:uppercase; font-weight:600; line-height:1.3;}
+      div[data-testid="stExpander"] details {border-radius:2px;}
     </style>
     """,
     unsafe_allow_html=True,
@@ -82,7 +118,7 @@ azure_ready = llm.is_configured()
 # Sidebar
 # --------------------------------------------------------------------------
 with st.sidebar:
-    st.markdown("### 🌿 Verdi Home and Style")
+    st.markdown('<div class="side-brand">Verdi<br>Home &amp; Style</div>', unsafe_allow_html=True)
     st.caption("Off-price apparel and home · 10 Florida stores")
     st.markdown(
         "Ask a question about sales in plain English. The assistant writes the "
@@ -130,17 +166,18 @@ def column_formats(df: pd.DataFrame) -> dict:
 # Main page
 # --------------------------------------------------------------------------
 st.markdown(
-    '<div class="verdi-brand">Verdi Home and Style</div>'
-    '<div class="verdi-header"><h1 class="verdi-title">Retail Insights Assistant</h1></div>'
+    '<div class="verdi-brand">Verdi <span>·</span> Home &amp; Style</div>'
+    '<h1 class="verdi-title">Retail Insights Assistant</h1>'
     '<div class="verdi-sub">Ask about sales in plain English. Get an answer, a table and a chart '
-    'in seconds, with no waiting for a report.</div>',
+    'in seconds, with no waiting for a report.</div>'
+    '<hr class="verdi-rule">',
     unsafe_allow_html=True,
 )
 
 if "question" not in st.session_state:
     st.session_state.question = ""
 
-st.markdown("**Try an example**")
+st.markdown('<div class="verdi-label">Try an example</div>', unsafe_allow_html=True)
 cols = st.columns(len(EXAMPLE_QUESTIONS))
 for col, example in zip(cols, EXAMPLE_QUESTIONS):
     if col.button(example, use_container_width=True):

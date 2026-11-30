@@ -1,9 +1,10 @@
 [theme]
+# Upscale palette: crisp white, warm stone panels, ink text, deep navy accent
 base = "light"
-primaryColor = "#1b7f5f"
-backgroundColor = "#fbfcfb"
-secondaryBackgroundColor = "#f1f5f3"
-textColor = "#1d2a25"
+primaryColor = "#1f2a44"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f5f2ec"
+textColor = "#1a1a1a"
 font = "sans serif"
 
 [browser]

@@ -15,7 +15,7 @@ import re
 import altair as alt
 import pandas as pd
 
-BRAND_COLOR = "#1b7f5f"  # Verdi green, used for single-series charts
+BRAND_COLOR = "#1f2a44"  # Verdi navy, used for single-series charts
 # Validated colourblind-friendly categorical order (fixed, never cycled)
 CATEGORICAL = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
 
