@@ -12,6 +12,11 @@ Flow for each question:
   5. The app shows the answer, an automatic chart, the table and the SQL
 
 Run:  streamlit run app.py
+
+How Streamlit works: this whole file runs from top to bottom every time the
+user does anything (clicks a button, types and presses Enter). Each st.*
+call draws part of the page. Anything that must survive between those reruns
+(the question, the last result) is kept in st.session_state.
 """
 
 from __future__ import annotations
@@ -25,6 +30,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+# All the real logic lives in the insights package; this file is only the screen.
 from insights import DB_PATH
 from insights import llm
 from insights.charts import auto_chart
@@ -33,6 +39,7 @@ from insights.pipeline import answer_question
 from insights.schema import get_schema_context
 from insights.sql_guard import MAX_ROWS
 
+# Browser tab title and a full-width layout. Must be the first Streamlit call.
 st.set_page_config(page_title="Retail Insights Assistant | Verdi Home and Style",
                    layout="wide")
 
@@ -40,6 +47,9 @@ st.set_page_config(page_title="Retail Insights Assistant | Verdi Home and Style"
 # Upscale styling: serif headings, ink and navy palette, square-cornered
 # controls, thin rules. Fonts fall back to Georgia / system sans if offline.
 # --------------------------------------------------------------------------
+# Streamlit has no styling API for most of this, so we inject a <style> block.
+# unsafe_allow_html=True lets the raw HTML/CSS through. The data-testid
+# selectors target Streamlit's own buttons, inputs and sidebar.
 st.markdown(
     """
     <style>
@@ -99,11 +109,16 @@ st.markdown(
 # --------------------------------------------------------------------------
 if not DB_PATH.exists():
     with st.spinner("First start: building the sample database (about 10 seconds)..."):
+        # Run generate_data.py as a separate Python process, using the same
+        # Python interpreter as the app (sys.executable). check=True raises an
+        # error if the script fails, so we don't carry on without data.
         subprocess.run([sys.executable, str(Path(__file__).parent / "generate_data.py")], check=True)
 
 # --------------------------------------------------------------------------
 # Azure settings: from .env locally, or from Streamlit secrets when deployed
 # --------------------------------------------------------------------------
+# llm.py reads settings from environment variables. When deployed, they live
+# in st.secrets instead, so copy each one across (unless already set).
 try:
     for _name in [*llm.REQUIRED_SETTINGS, "AZURE_OPENAI_API_VERSION"]:
         if _name in st.secrets and not os.getenv(_name):
@@ -111,12 +126,15 @@ try:
 except Exception:
     pass  # no secrets file locally, which is fine: .env is used instead
 
+# Table descriptions, glossary and date range (cached after the first run).
 schema = get_schema_context(DB_PATH)
+# True if all Azure settings are present; decides the demo-mode default.
 azure_ready = llm.is_configured()
 
 # --------------------------------------------------------------------------
 # Sidebar
 # --------------------------------------------------------------------------
+# Everything inside "with st.sidebar:" is drawn in the left-hand panel.
 with st.sidebar:
     st.markdown('<div class="side-brand">Verdi<br>Home &amp; Style</div>', unsafe_allow_html=True)
     st.caption("Off-price apparel and home · 10 Florida stores")
@@ -128,6 +146,8 @@ with st.sidebar:
     st.markdown(f"**Data covers** {schema['min_date']} to {schema['max_date']}")
     st.caption("Synthetic sample data for demonstration only.")
     st.divider()
+    # On/off switch. It starts ON when Azure isn't configured; the user can
+    # still turn it on by hand (e.g. for a guaranteed-offline demo).
     demo_mode = st.toggle(
         "Demo mode (offline)",
         value=not azure_ready,
@@ -147,24 +167,28 @@ with st.sidebar:
 
 def column_formats(df: pd.DataFrame) -> dict:
     """Readable table formatting: dollars for money, % for rates."""
+    # Builds a {column name: display settings} dict for st.dataframe, guessing
+    # the format from the column name (e.g. anything with "revenue" is money).
     cfg = {}
     for col in df.columns:
-        label = col.replace("_", " ").capitalize()
+        label = col.replace("_", " ").capitalize()  # net_revenue -> Net revenue
         lc = col.lower()
         if not pd.api.types.is_numeric_dtype(df[col]):
             cfg[col] = st.column_config.TextColumn(label)
         elif any(k in lc for k in ("revenue", "sales", "discount_amount", "price", "amount")):
             cfg[col] = st.column_config.NumberColumn(label, format="dollar")
         elif "pct" in lc or "rate" in lc:
+            # Values are already percentages (12.3, not 0.123), so just add "%".
             cfg[col] = st.column_config.NumberColumn(label, format="%.1f%%")
         else:
-            cfg[col] = st.column_config.NumberColumn(label, format="localized")
+            cfg[col] = st.column_config.NumberColumn(label, format="localized")  # thousands separators
     return cfg
 
 
 # --------------------------------------------------------------------------
 # Main page
 # --------------------------------------------------------------------------
+# Header: brand line, title, subtitle and a thin rule (styled by the CSS above).
 st.markdown(
     '<div class="verdi-brand">Verdi <span>·</span> Home &amp; Style</div>'
     '<h1 class="verdi-title">Retail Insights Assistant</h1>'
@@ -174,55 +198,82 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# A fold-out overview of the app for anyone who wants to know more. The text
+# lives in about.md next to this file, so it can be edited without code changes.
+ABOUT_PATH = Path(__file__).parent / "about.md"
+if ABOUT_PATH.exists():
+    with st.expander("Business overview"):
+        st.markdown(ABOUT_PATH.read_text(encoding="utf-8"))
+
+# Start with an empty question box the very first time the page loads.
 if "question" not in st.session_state:
     st.session_state.question = ""
 
+# One button per example question, side by side.
 st.markdown('<div class="verdi-label">Try an example</div>', unsafe_allow_html=True)
 cols = st.columns(len(EXAMPLE_QUESTIONS))
 for col, example in zip(cols, EXAMPLE_QUESTIONS):
+    # st.button returns True only on the rerun right after it was clicked.
     if col.button(example, use_container_width=True):
+        # Put the example in the question box (the text box below has
+        # key="question", so it shows this value) and ask for it to run.
         st.session_state.question = example
         st.session_state.run = True
 
+# A form groups the text box and the Ask button, so pressing Enter or clicking
+# Ask submits once (instead of rerunning on every keystroke).
 with st.form("ask", clear_on_submit=False, border=False):
-    q_col, b_col = st.columns([6, 1])
+    q_col, b_col = st.columns([6, 1])  # wide box, narrow button
     question = q_col.text_input(
         "Your question", key="question", label_visibility="collapsed",
         placeholder="e.g. Which region had the highest revenue in October?",
     )
     submitted = b_col.form_submit_button("Ask", type="primary", use_container_width=True)
 
+# Run when Ask was pressed or an example button was clicked. pop() reads the
+# "run" flag and removes it in one step, so it only fires on this rerun.
 if submitted or st.session_state.pop("run", False):
     if not question.strip():
         st.info("Type a question or pick an example above.")
     else:
         with st.spinner("Thinking: writing the query, checking it and running it..."):
-            start = time.perf_counter()
+            start = time.perf_counter()  # a precise timer for the "1.2s" caption
             res = answer_question(question.strip(), schema, DB_PATH, use_demo=demo_mode)
             res["elapsed"] = time.perf_counter() - start
+            # Save the result so it stays on screen through later reruns
+            # (e.g. when the user flips the demo toggle or opens the SQL).
             st.session_state.result = res
         if res["fell_back"]:
             st.toast("Azure OpenAI unavailable, so this is the pre-written demo answer.", icon="⚠️")
 
+# Show the latest result, if there is one.
 result = st.session_state.get("result")
 if result:
     st.markdown(f"#### {result['question']}")
     if result["error"]:
+        # A refusal (blocked or declined) is a yellow warning with a shield;
+        # anything else that went wrong is a red error. The expression in the
+        # first brackets picks which Streamlit function to call.
         (st.warning if result["refused"] else st.error)(result["error"], icon="🛡️" if result["refused"] else "⚠️")
     else:
+        # The answer sentence in the styled "answer card".
         st.markdown(f'<div class="answer-card">{result["summary"]}</div>', unsafe_allow_html=True)
         df = result["df"]
 
+        # Line chart, bar chart, or nothing, depending on the result's shape.
         chart = auto_chart(df)
         if chart is not None:
             st.altair_chart(chart, use_container_width=True)
 
         st.dataframe(df, hide_index=True, use_container_width=True, column_config=column_formats(df))
+        # e.g. "5 rows · Azure OpenAI · 2.3s"
         caption = f"{len(df)} row{'' if len(df) == 1 else 's'} · {result['source']} · {result['elapsed']:.1f}s"
         if result["truncated"]:
             caption += f" · showing the first {MAX_ROWS} rows only"
         st.caption(caption)
 
+    # Show the SQL whenever there is some, even for blocked queries, so the
+    # user can see exactly what was attempted.
     if result["sql"]:
         with st.expander("See the SQL behind this answer"):
             st.code(result["sql"], language="sql")
