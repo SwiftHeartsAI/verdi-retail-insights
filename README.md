@@ -1,12 +1,22 @@
-# Retail Insights Assistant: Verdi Home and Style
+# Verdi Home and Style: Retail Insights and Store Associate Assistant
 
-Ask a question about sales in plain English and get a one-sentence answer, a table and a
-chart in seconds.
+One Streamlit app with two AI assistants for a retailer, built on Azure OpenAI:
+
+| Page | Who it's for | What it does |
+|---|---|---|
+| **Sales insights** | Merchandisers and store managers | Ask about sales in plain English; get an answer, a chart, a table and the SQL behind it |
+| **Ask store policy** | Store associates | Ask a policy or procedure question; get a short answer that cites the policy it came from, or a handoff to a person when it isn't sure |
+| **Manager inbox** | Store managers, HR, Loss Prevention | Answer the questions the assistant handed off; flag gaps in the policies |
+| **Assistant insights** | Operations | What associates ask, how often the assistant answers on its own, policy gaps, and evaluation results |
 
 > Verdi Home and Style is a fictional off-price apparel and home retailer with 10 Florida
-> stores. All data in this project is synthetic.
+> stores. All data and documents in this project are synthetic.
 
-## The business problem
+A timed demo script is in [docs/DEMO.md](docs/DEMO.md).
+
+## Sales insights
+
+### The business problem
 
 Store managers and merchandisers make daily decisions on stock, markdowns and staffing, but
 their questions often wait in a queue for an analyst or a scheduled report:
@@ -19,7 +29,7 @@ By the time the report arrives, the moment to act may have passed. The Retail In
 Assistant lets people ask those questions directly, in their own words, and get an answer
 they can check, without writing SQL and without access to change any data.
 
-## How it works
+### How it works
 
 ```
  "Which stores had the biggest drop in sales month over month?"
@@ -50,7 +60,7 @@ they can check, without writing SQL and without access to change any data.
   demo works with no internet or Azure connection. The app also falls back to demo mode
   automatically if Azure can't be reached.
 
-## Safety measures
+### Safety measures
 
 Layered so that no single check has to be perfect:
 
@@ -68,7 +78,7 @@ Layered so that no single check has to be perfect:
 `tests/` proves dangerous queries are rejected, including a simulated model that tries to
 delete data.
 
-## The data
+### The data
 
 `generate_data.py` builds `data/verdi_retail.db` (about 45 MB, fixed random seed):
 
@@ -83,7 +93,20 @@ season lift, a summer dip, back-to-school for Kids and Shoes, end-of-season clea
 markdowns, and a few store-level stories (a Fort Myers remodel dip in November, a
 Jacksonville storm closure in September).
 
-## The policy documents
+## Store Associate Assistant
+
+### The business problem
+
+Store associates field policy questions all day: Can this be returned? Is this drawer
+short enough to report? What do I do if a customer falls? The answers are spread across
+handbooks and memos, so associates interrupt a manager or guess, and a wrong guess on
+returns, cash or safety costs money or puts someone at risk.
+
+The Store Associate Assistant answers from Verdi's own documents only, cites the section
+every answer came from, checks its own answers before showing them, and hands the
+question to the right person when it isn't sure or when the topic is sensitive.
+
+### The policy documents
 
 `docs/policies/` holds 11 synthetic Verdi policy documents for the Store Associate
 Assistant: the associate handbook, returns, cash handling, opening and closing, loss
@@ -233,10 +256,12 @@ Then start the app:
 streamlit run app.py
 ```
 
-Without `.env`, the app opens in demo mode and the five example questions still work.
+Without `.env`, Sales insights opens in demo mode and the five example questions still work.
 
 The sidebar groups the pages by who uses them: **Merchandising** (Sales insights) and
-**Store team** (the Store Associate Assistant pages, being built next).
+**Store team** (Ask store policy, Manager inbox and Assistant insights). Without Azure, Ask
+store policy runs in offline mode and shows the matching policy section word for word. To
+fill the reports for a demo, press **Add sample activity** on Assistant insights.
 
 Run the tests:
 
@@ -257,10 +282,15 @@ pytest -q
    AZURE_OPENAI_API_KEY = "your-key"
    AZURE_OPENAI_DEPLOYMENT = "your-deployment"
    AZURE_OPENAI_API_VERSION = "2024-10-21"
+   # optional, for policy meaning search:
+   AZURE_OPENAI_EMBEDDING_DEPLOYMENT = "text-embedding-3-small"
    ```
-3. Deploy. On first start the app builds the sample database itself (about 10 seconds).
+3. Deploy. On first start the app builds the sample sales database and the policy search
+   index itself (about 10 seconds).
 
-Without secrets, the deployed app runs in demo mode.
+Without secrets, the deployed app runs in demo and offline mode. Community Cloud doesn't
+keep files between restarts, so handoffs and the question log start empty after each
+restart; the evaluation results are read from the repository and always show.
 
 ## Project layout
 
@@ -274,6 +304,7 @@ app_pages/
   assistant_insights.py   Assistant insights: usage, policy gaps and evaluation results
 generate_data.py          Builds the synthetic SQLite database
 docs/policies/            Synthetic Verdi policy documents (Markdown with metadata)
+docs/DEMO.md              Timed demo script
 policy/
   corpus.py               Loads the policy documents and splits them into citable sections
   index.py                Builds the search index (data/policy_index.db, rebuilt when docs change)
@@ -297,17 +328,36 @@ insights/
   schema.py               Table descriptions and business glossary sent to the model
   charts.py               Automatic bar/line chart choice
   demo_answers.py         Pre-written queries for the example questions (demo mode)
-tests/                    Safety and pipeline tests
+tests/                    Tests for both assistants (no Azure needed)
 ```
 
 ## Limitations and next steps
 
+**Sales insights**
+
 - **Real data:** point the same flow at a read-only replica or warehouse view (for example
   Azure SQL or Synapse) instead of SQLite.
-- **Access control:** sign-in with Microsoft Entra ID, and limit each user to their own
-  stores or region.
-- **Audit trail:** log every question, generated query and answer for review.
-- **Quality:** build a set of benchmark questions with known answers and check accuracy
-  whenever the prompt or model changes.
 - **Business definitions:** grow the glossary (fiscal calendar, comp-store rules, margin)
   with the merchandising team.
+- **Benchmark questions:** add a golden question set like the policy assistant's, and
+  check accuracy whenever the prompt or model changes.
+
+**Store Associate Assistant**
+
+- **Numbers near a limit are the weak spot.** The answer model sometimes mentions a rule
+  that doesn't apply (the over-$20 report for a $12 drawer). The accuracy check catches
+  this most of the time but not every time; next steps are a stronger model for the check,
+  running it twice, or having the answer step list which rules apply before writing.
+- **Independent judging:** the evaluation judge is the same deployment as the assistant;
+  a different model family would make the scores more trustworthy.
+- **Production search:** move the documents to Azure AI Search, with document owners
+  publishing new versions and memos through a review step.
+- **Records:** move handoffs and the question log from SQLite to Azure SQL, so they
+  survive restarts and can be audited.
+
+**Both**
+
+- **Access control:** sign-in with Microsoft Entra ID, so each person sees only their own
+  store or region, and HR and Loss Prevention tickets are visible only to those teams.
+- **Where people work:** offer the policy assistant in Microsoft Teams, where associates
+  and managers already are.

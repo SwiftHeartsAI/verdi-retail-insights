@@ -160,7 +160,10 @@ def offline_answer(question: str, hits: list[Hit]) -> Answer:
     if not hits:
         return Answer(question, NOT_FOUND, searched=hits, reason="no_matching_section", source="Offline")
     top = hits[0]
-    text = f"The closest policy is {top.citation}, {top.heading}: “{top.text}” [1]"
+    # The documents wrap lines at about 90 characters; join those, but keep
+    # numbered steps ("1. ...") on their own lines.
+    body = re.sub(r"\n(?!\s*\d+\.\s)", " ", top.text)
+    text = f"The closest policy is {top.citation}, {top.heading}: “{body}” [1]"
     if top.replaces:
         text += f" (This replaces the older rule in {top.replaces.citation}.)"
     return Answer(question, OFFLINE, text, [top], hits, source="Offline")
