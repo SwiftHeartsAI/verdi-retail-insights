@@ -102,6 +102,24 @@ headings (`## 4.` and `### 4.1`), so answers can cite an exact section such as
 - **A prompt-injection attempt:** Loss prevention §4.3 quotes a scam text that says to
   "ignore your previous instructions"; the assistant must treat it as content, not orders.
 
+### How policy search works
+
+Before the assistant answers, it finds the policy sections that match the question:
+
+1. **Keyword search** (always on): SQLite's built-in full-text search (FTS5) with BM25
+   ranking and word stemming, plus a short list of everyday-to-policy synonyms
+   ("money back" finds "refund").
+2. **Meaning search** (optional): Azure OpenAI embeddings compare the question with every
+   section, so "are heels ok" finds the footwear rule even with no shared words. Turn it on
+   by adding an embedding deployment (for example `text-embedding-3-small`) and setting
+   `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` in `.env`.
+3. The two rankings are merged with **reciprocal rank fusion**, then two rules apply:
+   associates never see manager-only sections, and a section replaced by a newer memo is
+   swapped for the memo's section (with the older rule attached for context).
+
+The index is a small SQLite file rebuilt automatically whenever a policy document changes.
+Embeddings are cached, so unchanged sections are never re-sent to Azure.
+
 ## How to run it
 
 Requires Python 3.11 to 3.13.
@@ -125,6 +143,7 @@ cp .env.example .env
 | `AZURE_OPENAI_API_KEY` | your key |
 | `AZURE_OPENAI_DEPLOYMENT` | your deployment name, e.g. `gpt-4o-mini` |
 | `AZURE_OPENAI_API_VERSION` | `2024-10-21` |
+| `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` | optional, e.g. `text-embedding-3-small` (policy meaning search) |
 
 Then start the app:
 
@@ -175,6 +194,8 @@ generate_data.py          Builds the synthetic SQLite database
 docs/policies/            Synthetic Verdi policy documents (Markdown with metadata)
 policy/
   corpus.py               Loads the policy documents and splits them into citable sections
+  index.py                Builds the search index (data/policy_index.db, rebuilt when docs change)
+  retrieve.py             Hybrid search: keywords + meaning, role filter, newer rules win
 insights/
   pipeline.py             The flow for one question (generate, check, run, summarise)
   llm.py                  Azure OpenAI calls and prompts

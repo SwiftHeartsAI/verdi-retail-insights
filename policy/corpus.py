@@ -12,7 +12,8 @@ metadata block between two "---" lines, for example:
     effective_date: 2026-03-01
     owner: Store Operations
     audience: all_associates
-    supersedes: RET-001 §4.1      (optional: sections this document replaces)
+    supersedes: RET-001 §4.1 -> §2.1   (optional: an older section, and the
+                                        section of this document replacing it)
     ---
 
 The body uses numbered headings: "## 4. Price adjustments" for a section and
@@ -39,8 +40,9 @@ AUDIENCES = {"all_associates", "managers"}
 SECTION_RE = re.compile(r"^##\s+(\d+)\.\s+(.+)$")
 # "### 4.1 Price adjustment window"  ->  number "4.1", title "Price adjustment window"
 SUBSECTION_RE = re.compile(r"^###\s+(\d+\.\d+)\s+(.+)$")
-# "RET-001 §4.1"  ->  doc "RET-001", section "4.1"
-SUPERSEDES_RE = re.compile(r"([A-Z]+-[\w-]+)\s+§(\d+(?:\.\d+)?)")
+# "RET-001 §4.1 -> §2.1"  ->  doc "RET-001", section "4.1", replaced by this doc's "2.1"
+# (the "-> §2.1" part is optional; without it the whole document is the replacement)
+SUPERSEDES_RE = re.compile(r"([A-Z]+-[\w-]+)\s+§(\d+(?:\.\d+)?)(?:\s*->\s*§(\d+(?:\.\d+)?))?")
 
 
 @dataclass
@@ -68,7 +70,8 @@ class Document:
     owner: str
     audience: str
     path: Path
-    supersedes: list[tuple[str, str]] = field(default_factory=list)  # [(doc_id, section number)]
+    # [(older doc_id, older section number, replacing section number in this doc or "")]
+    supersedes: list[tuple[str, str, str]] = field(default_factory=list)
     sections: list[Section] = field(default_factory=list)
 
 
@@ -154,6 +157,13 @@ def load_corpus(folder: Path = POLICY_DIR) -> list[Document]:
     return sorted(docs, key=lambda d: d.doc_id)
 
 
-def superseded_sections(docs: list[Document]) -> dict[str, Document]:
-    """Map each replaced section id (e.g. 'RET-001 §4.1') to the document replacing it."""
-    return {f"{doc_id} §{num}": d for d in docs for doc_id, num in d.supersedes}
+def superseded_sections(docs: list[Document]) -> dict[str, str]:
+    """Map each replaced section id to the section id replacing it.
+
+    e.g. {'RET-001 §4.1': 'MEMO-2026-10 §2.1'}. When the memo doesn't name a
+    section, its first section stands in for the whole document.
+    """
+    return {
+        f"{old_doc} §{old_num}": f"{d.doc_id} §{new_num or d.sections[0].number}"
+        for d in docs for old_doc, old_num, new_num in d.supersedes
+    }

@@ -49,12 +49,14 @@ def test_known_section_is_found(docs):
 def test_memo_replaces_real_sections_and_is_newer(docs):
     """The memo must point at sections that exist and take effect after them."""
     by_id = {d.doc_id: d for d in docs}
+    all_sections = {s.section_id for d in docs for s in d.sections}
     replaced = superseded_sections(docs)
-    assert "RET-001 §4.1" in replaced and "RET-001 §6.1" in replaced
-    for section_id, newer in replaced.items():
-        doc_id, number = section_id.split(" §")
-        older = by_id[doc_id]
-        assert any(s.number == number for s in older.sections), f"{section_id} doesn't exist"
+    assert replaced["RET-001 §4.1"] == "MEMO-2026-10 §2.1"
+    assert replaced["RET-001 §6.1"] == "MEMO-2026-10 §3.1"
+    for old_id, new_id in replaced.items():
+        assert old_id in all_sections, f"{old_id} doesn't exist"
+        assert new_id in all_sections, f"{new_id} doesn't exist"
+        older, newer = by_id[old_id.split(" §")[0]], by_id[new_id.split(" §")[0]]
         assert newer.effective_date > older.effective_date
 
 
