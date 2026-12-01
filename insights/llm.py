@@ -18,14 +18,23 @@ import re
 import pandas as pd
 from dotenv import load_dotenv
 
+# Read .env (if there is one) into environment variables when this module is
+# imported. Values already set in the environment are not overwritten.
 load_dotenv()
 
+# Without these three the app can't call Azure, so it runs in demo mode.
+# (AZURE_OPENAI_API_VERSION is optional and has a default below.)
 REQUIRED_SETTINGS = [
     "AZURE_OPENAI_ENDPOINT",
     "AZURE_OPENAI_API_KEY",
     "AZURE_OPENAI_DEPLOYMENT",
 ]
 
+# Instructions for writing SQL. {schema} is filled in with the text from
+# schema.py. The doubled braces {{ }} at the end are literal braces in the
+# final prompt (single braces would be treated as a placeholder by .format()).
+# Asking for JSON with "sql" and "note" makes the reply easy to read in code
+# and gives the model a clean way to decline ("sql": "").
 SQL_SYSTEM_PROMPT = """You are a careful retail data analyst for Verdi Home and Style,
 an off-price apparel and home retailer with 10 Florida stores.
 Write ONE SQLite SELECT query that answers the user's question using this database:
@@ -43,6 +52,8 @@ Rules:
 
 Respond with JSON only: {{"sql": "...", "note": "one short line on any assumption made"}}"""
 
+# Instructions for the plain-English answer. "Do not invent numbers" reduces
+# the risk of the model making up figures that aren't in the result.
 SUMMARY_SYSTEM_PROMPT = """You explain data to busy retail store managers and merchandisers.
 Given a question and the query result, answer in one or two plain sentences.
 Lead with the key number or name. Format money like $1.2M or $45.3K.
@@ -54,10 +65,12 @@ class LLMNotConfigured(RuntimeError):
 
 
 def missing_settings() -> list[str]:
+    """Names of required settings that are not set (empty list = all set)."""
     return [name for name in REQUIRED_SETTINGS if not os.getenv(name)]
 
 
 def is_configured() -> bool:
+    """True when every required Azure setting is present."""
     return not missing_settings()
 
 
@@ -65,13 +78,15 @@ def _client():
     """Create the Azure OpenAI client (imported lazily so demo mode needs no key)."""
     if not is_configured():
         raise LLMNotConfigured("Missing settings: " + ", ".join(missing_settings()))
+    # Imported here rather than at the top of the file, so the rest of the
+    # app (and demo mode) works even before Azure is set up.
     from openai import AzureOpenAI
 
     return AzureOpenAI(
         azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
         api_key=os.environ["AZURE_OPENAI_API_KEY"],
         api_version=os.getenv("AZURE_OPENAI_API_VERSION", "2024-10-21"),
-        timeout=30,
+        timeout=30,  # seconds; don't leave the user waiting forever
     )
 
 
@@ -81,7 +96,14 @@ def _chat(messages: list[dict], want_json: bool = False) -> str:
     from openai import BadRequestError
 
     client = _client()
+    # On Azure, "model" is the name of your deployment, not the model family.
     kwargs = {"model": os.environ["AZURE_OPENAI_DEPLOYMENT"], "messages": messages}
+    # Two attempts, best settings first:
+    #   1. temperature 0 (most predictable output) and, if wanted, JSON mode
+    #      (the API guarantees the reply is valid JSON).
+    #   2. no extra settings, for models that reject those options.
+    # The ** spreads a dict into keyword arguments; the inner expression adds
+    # response_format only when want_json is True.
     attempts = [
         {"temperature": 0, **({"response_format": {"type": "json_object"}} if want_json else {})},
         {},  # plain request if the first one is rejected
@@ -90,14 +112,19 @@ def _chat(messages: list[dict], want_json: bool = False) -> str:
     for extra in attempts:
         try:
             response = client.chat.completions.create(**kwargs, **extra)
+            # The reply text, or "" if the model returned nothing.
             return response.choices[0].message.content or ""
         except BadRequestError as exc:
+            # Only "bad request" (e.g. unsupported option) triggers the retry.
+            # Network or login errors are not caught here; they go to the caller.
             last_error = exc
     raise last_error
 
 
 def _parse_json(text: str) -> dict:
     """Read the model's JSON reply, tolerating ```json fences."""
+    # Find the first "{" through the last "}" (DOTALL lets . match newlines),
+    # which skips any extra text or ``` markers the model put around it.
     match = re.search(r"\{.*\}", text, re.DOTALL)
     if not match:
         raise ValueError("The model did not return JSON.")
@@ -108,26 +135,36 @@ def question_to_sql(question: str, schema_text: str, previous_error: str | None 
                     previous_sql: str | None = None) -> dict:
     """Ask the model for SQL. If a previous attempt failed, include the error
     so the model can correct itself (we allow one retry)."""
+    # A chat is a list of messages. "system" sets the rules; "user" is the question.
     messages = [
         {"role": "system", "content": SQL_SYSTEM_PROMPT.format(schema=schema_text)},
         {"role": "user", "content": question},
     ]
     if previous_error:
+        # Replay the conversation as if the model had answered with the broken
+        # query, then tell it what went wrong. Seeing its own mistake plus the
+        # SQLite error message usually lets it fix things like a wrong column.
         messages += [
             {"role": "assistant", "content": json.dumps({"sql": previous_sql or ""})},
             {"role": "user", "content": f"That query failed with: {previous_error}\nPlease fix it."},
         ]
     result = _parse_json(_chat(messages, want_json=True))
+    # .get() with defaults so a missing key doesn't crash; "or ''" also turns
+    # a null "sql" into an empty string.
     return {"sql": (result.get("sql") or "").strip(), "note": result.get("note", "")}
 
 
 def summarise_result(question: str, df: pd.DataFrame, max_rows: int = 50) -> str:
     """Turn the first rows of the result into a 1-2 sentence answer."""
+    # No rows: answer directly without calling the model.
     if df.empty:
         return "No matching sales were found for that question."
+    # Only the first max_rows rows go to the model (data minimisation, and it
+    # keeps the request small). CSV is a compact format models read well.
     preview = df.head(max_rows).to_csv(index=False)
     messages = [
         {"role": "system", "content": SUMMARY_SYSTEM_PROMPT},
+        # Tell the model the total row count so it knows if it's seeing only part.
         {"role": "user", "content": f"Question: {question}\n\nResult ({len(df)} rows, first {min(len(df), max_rows)} shown):\n{preview}"},
     ]
     return _chat(messages).strip()
