@@ -58,7 +58,8 @@ CREATE TABLE IF NOT EXISTS handoffs (
     reply         TEXT,
     replied_by    TEXT,
     replied_at    TEXT,
-    doc_gap       INTEGER NOT NULL DEFAULT 0   -- 1 = manager says the policies should cover this
+    doc_gap       INTEGER NOT NULL DEFAULT 0,  -- 1 = manager says the policies should cover this
+    sample        INTEGER NOT NULL DEFAULT 0   -- 1 = generated sample activity, not a real question
 );
 CREATE TABLE IF NOT EXISTS questions (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -74,7 +75,8 @@ CREATE TABLE IF NOT EXISTS questions (
     cited         TEXT,            -- JSON list of cited section citations
     handoff_id    INTEGER,
     source        TEXT,
-    elapsed_ms    INTEGER
+    elapsed_ms    INTEGER,
+    sample        INTEGER NOT NULL DEFAULT 0   -- 1 = generated sample activity
 );
 """
 
@@ -97,6 +99,7 @@ class Handoff:
     replied_by: str | None
     replied_at: str | None
     doc_gap: bool
+    sample: bool = False
 
     @property
     def ticket(self) -> str:
@@ -117,6 +120,11 @@ def _connect(path: Path) -> sqlite3.Connection:
     con = sqlite3.connect(path)
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)  # creates the tables the first time only
+    # Databases made before the "sample" column existed get it added.
+    for table in ("handoffs", "questions"):
+        columns = [r["name"] for r in con.execute(f"PRAGMA table_info({table})")]
+        if "sample" not in columns:
+            con.execute(f"ALTER TABLE {table} ADD COLUMN sample INTEGER NOT NULL DEFAULT 0")
     return con
 
 
@@ -135,6 +143,7 @@ def _to_handoff(row: sqlite3.Row) -> Handoff:
     d = dict(row)
     d["sections"] = json.loads(d["sections"] or "[]")
     d["doc_gap"] = bool(d["doc_gap"])
+    d["sample"] = bool(d.get("sample", 0))
     return Handoff(**d)
 
 

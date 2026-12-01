@@ -76,7 +76,8 @@ def when(timestamp: str) -> str:
 for h in handoffs:
     with st.container(border=True):
         badge = "Open" if h.status == records.OPEN else "Answered"
-        st.markdown(f"**{h.ticket} · {h.route_to}** · {badge}")
+        sample_tag = " · :gray-badge[Sample data]" if h.sample else ""
+        st.markdown(f"**{h.ticket} · {h.route_to}** · {badge}{sample_tag}")
         st.markdown(f"> {h.question}")
         st.caption(f"{h.store or 'Unknown store'} · {(h.role or '').capitalize()} · {when(h.created_at)}")
         st.markdown(f"**Why it's here:** {h.reason_text}"

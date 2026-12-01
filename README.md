@@ -164,6 +164,22 @@ the sections checked. The reply appears in the associate's chat, and managers ca
 press **Ask a manager** under any answer. Every question is logged (`data/assistant.db`,
 not in git) for the Assistant insights page.
 
+### Usage reporting
+
+The **Assistant insights** page reports on every question asked, filtered by period and
+store: how many were answered without a person, questions per day (answered vs handed
+off), which policies people ask about, why questions went to a person, the most cited
+sections, and results by store.
+
+The most useful table is **Questions the assistant couldn't answer**, grouped by how often
+each comes up, with the policy gaps managers flagged in the inbox. That's the to-do list
+for whoever owns the policy documents: add an answer, and the assistant can give it.
+
+A fresh install has no questions yet, so the sidebar has **Add sample activity**: four
+weeks of realistic questions and handoffs across the 10 stores, generated without Azure.
+Every sample row is flagged in the database and labelled *Sample data* in the app, and
+**Remove sample activity** deletes them without touching real questions.
+
 ### Evaluation
 
 `evals/golden_questions.json` holds 46 questions written to test the risky cases: direct
@@ -255,7 +271,7 @@ app_pages/
   sales_insights.py       Sales insights: question box, examples, answer, chart, table, SQL
   policy_assistant.py     Ask store policy: chat with cited answers (Store Associate Assistant)
   manager_inbox.py        Manager inbox: handed-off questions, replies, policy gap flags
-  assistant_insights.py   Assistant insights: evaluation results (usage reporting next)
+  assistant_insights.py   Assistant insights: usage, policy gaps and evaluation results
 generate_data.py          Builds the synthetic SQLite database
 docs/policies/            Synthetic Verdi policy documents (Markdown with metadata)
 policy/
@@ -268,6 +284,8 @@ policy/
   assistant.py            The decision: answer, answer with a caveat, or hand off
   store.py                Handoff tickets and the question log (data/assistant.db)
   evaluate.py             Grades responses against the golden questions
+  usage.py                Usage reports from the question log
+  sample_activity.py      Four weeks of labelled sample activity for demos
 run_eval.py               Runs the evaluation and saves the results
 evals/
   golden_questions.json   46 questions with expected outcomes, sources and facts
