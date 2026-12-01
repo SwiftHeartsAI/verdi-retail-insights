@@ -134,6 +134,36 @@ Embeddings are cached, so unchanged sections are never re-sent to Azure.
 4. If Azure is unavailable (or offline mode is on), the page shows the best matching
    policy section word for word instead.
 
+### When the assistant hands off to a person
+
+A second model call checks every written answer before it's shown: for each statement it
+must quote the supporting policy words and confirm they apply (a rule for "over $20" doesn't
+cover $12). Then:
+
+| Confidence | When | What happens |
+|---|---|---|
+| High | Fully answered and the check passed | Answer with citations |
+| Medium | Partly answered, offline, or the check couldn't run | Answer plus "confirm with your manager" |
+| Low | Not found, or the answer failed the check | No answer shown; ticket to the store manager |
+
+Some topics always reach a person, even when the policies answer them. They're spotted by
+keyword patterns and by the answer model's own topic label:
+
+| Topic | Goes to | Extra |
+|---|---|---|
+| Harassment or discrimination | Human Resources | HR and Ethics Line contacts shown |
+| Pay or timecard | Human Resources | HR contact shown |
+| Accommodation or leave | Human Resources | HR contact shown |
+| Injury | Store manager | "Call 911" shown first |
+| Threat or violence | Loss Prevention | "Call 911 when safe" shown first |
+| Possible theft | Loss Prevention | "Never chase or accuse" shown |
+
+Tickets appear in the **Manager inbox** with the reason, what the associate was shown and
+the sections checked. The reply appears in the associate's chat, and managers can flag a
+**policy gap** when the documents should have covered the question. Associates can also
+press **Ask a manager** under any answer. Every question is logged (`data/assistant.db`,
+not in git) for the Assistant insights page.
+
 ## How to run it
 
 Requires Python 3.11 to 3.13.
@@ -202,7 +232,7 @@ ui.py                     Shared look: theme, brand header, sidebar, Azure setti
 app_pages/
   sales_insights.py       Sales insights: question box, examples, answer, chart, table, SQL
   policy_assistant.py     Ask store policy: chat with cited answers (Store Associate Assistant)
-  manager_inbox.py        Handed-off questions for managers (in progress)
+  manager_inbox.py        Manager inbox: handed-off questions, replies, policy gap flags
   assistant_insights.py   How the policy assistant is used (in progress)
 generate_data.py          Builds the synthetic SQLite database
 docs/policies/            Synthetic Verdi policy documents (Markdown with metadata)
@@ -211,6 +241,10 @@ policy/
   index.py                Builds the search index (data/policy_index.db, rebuilt when docs change)
   retrieve.py             Hybrid search: keywords + meaning, role filter, newer rules win
   answer.py               Cited answers from the search results, with citation checks
+  verify.py               Second pass: checks each statement against its cited section
+  triage.py               Sensitive topics (harassment, pay, injury...) and who they go to
+  assistant.py            The decision: answer, answer with a caveat, or hand off
+  store.py                Handoff tickets and the question log (data/assistant.db)
 insights/
   pipeline.py             The flow for one question (generate, check, run, summarise)
   llm.py                  Azure OpenAI calls and prompts

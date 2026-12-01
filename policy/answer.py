@@ -15,8 +15,9 @@ Flow for each question:
 Without Azure (or if it fails), an offline fallback shows the best matching
 policy section word for word, so the page still works in a demo.
 
-Note: "not sure, hand it to a person" logic comes in the next step; for now a
-question the policies don't answer simply says so.
+The model also labels the question's topic and how fully the sections answer
+it. policy/assistant.py uses those, plus a second checking pass, to decide
+whether a person needs to follow up.
 """
 
 from __future__ import annotations
@@ -61,8 +62,18 @@ Rules:
   numbered list for step-by-step procedures. Plain words. Do not mention "sections" or
   labels except as citations.
 
+Also label the question:
+- "confidence": "high" if the sections fully answer it, "medium" if they answer only part
+  of it or leave the associate needing a judgement call.
+- "topic": "harassment", "pay", "accommodation", "injury", "threat", "theft" or "none".
+  Use "harassment" for harassment, discrimination or retaliation at work; "pay" for the
+  person's own pay, overtime or timecard problems; "accommodation" for their disability,
+  medical, pregnancy, religious or leave needs; "injury" when anyone is or was hurt;
+  "threat" for violence, weapons or threats; "theft" for suspected theft happening now.
+
 Respond with JSON only:
-{"status": "answered" or "not_found", "answer": "...", "cited": ["S1", ...]}"""
+{"status": "answered" or "not_found", "answer": "...", "cited": ["S1", ...],
+ "confidence": "high" or "medium", "topic": "none"}"""
 
 # [S1], [S12] ... as written by the model.
 LABEL_RE = re.compile(r"\[(S\d+)\]")
@@ -77,6 +88,8 @@ class Answer:
     searched: list[Hit] = field(default_factory=list) # every section sent to the model
     reason: str = ""                                  # why not answered, for the next step
     source: str = ""                                  # "Azure OpenAI" or "Offline"
+    model_confidence: str = ""                        # "high" / "medium" from the model, "" if none
+    model_topic: str = ""                             # sensitive topic label from the model
 
 
 def search_query(question: str, history: list[str]) -> str:
@@ -87,11 +100,14 @@ def search_query(question: str, history: list[str]) -> str:
     return question
 
 
-def format_sections(hits: list[Hit]) -> str:
-    """The <sections> block: one labelled entry per search result."""
+def format_sections(hits: list[Hit], prefix: str = "S") -> str:
+    """The <sections> block: one labelled entry per search result ([S1], [S2]...).
+
+    The checking pass uses prefix="" so labels match the answer's [1], [2].
+    """
     parts = []
     for i, h in enumerate(hits, start=1):
-        entry = (f"[S{i}] {h.citation}, {h.parent_heading}: {h.heading} "
+        entry = (f"[{prefix}{i}] {h.citation}, {h.parent_heading}: {h.heading} "
                  f"(effective {h.effective_date})\n{h.text}")
         if h.replaces:
             # The older rule is shown inside the newer one (with no label of
@@ -174,11 +190,14 @@ def answer_question(question: str, role: str = "associate", history: list[str] |
         # Network, login or quota problem: fall back to the offline answer.
         return offline_answer(question, hits)
 
+    labels = {"model_confidence": str(reply.get("confidence") or "").lower(),
+              "model_topic": str(reply.get("topic") or "").lower()}
     if reply.get("status") == NOT_FOUND:
-        return Answer(question, NOT_FOUND, searched=hits, reason="model_not_found", source="Azure OpenAI")
+        return Answer(question, NOT_FOUND, searched=hits, reason="model_not_found",
+                      source="Azure OpenAI", **labels)
 
     text, sources, problem = check_reply(reply, hits)
     if problem or not text:
         return Answer(question, NOT_FOUND, searched=hits, reason=problem or "empty_answer",
-                      source="Azure OpenAI")
-    return Answer(question, ANSWERED, text, sources, hits, source="Azure OpenAI")
+                      source="Azure OpenAI", **labels)
+    return Answer(question, ANSWERED, text, sources, hits, source="Azure OpenAI", **labels)

@@ -13,6 +13,7 @@ Pages call header() to draw the same brand line, title and rule at the top.
 from __future__ import annotations
 
 import os
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -151,3 +152,23 @@ def header(title: str, subtitle: str) -> None:
         '<hr class="verdi-rule">',
         unsafe_allow_html=True,
     )
+
+
+@st.cache_data
+def store_names() -> list[str]:
+    """Store names from the sales database, e.g. 'Verdi Tampa Westshore'."""
+    with sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True) as con:
+        return [r[0] for r in con.execute("SELECT store_name FROM stores ORDER BY store_id")]
+
+
+def keep_between_pages(*keys: str) -> None:
+    """Stop Streamlit forgetting these widget values when the user changes page.
+
+    Streamlit deletes a widget's value on any run where that widget isn't
+    drawn, e.g. the store picker while the Sales page is showing. Writing the
+    value back to itself marks it as ours to keep. Called from app.py on
+    every run, before the page draws its widgets.
+    """
+    for key in keys:
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]

@@ -18,6 +18,7 @@ from __future__ import annotations
 import streamlit as st
 
 import ui
+from policy.store import open_count
 
 # Full-width layout. Each page sets its own browser tab title in ui.header().
 st.set_page_config(page_title="Verdi Home and Style", layout="wide")
@@ -25,6 +26,11 @@ st.set_page_config(page_title="Verdi Home and Style", layout="wide")
 ui.apply_theme()
 ui.ensure_database()
 ui.load_azure_secrets()
+# The demo role and store chosen on one Store team page carry over to the others.
+ui.keep_between_pages("demo_role", "store")
+
+# The number of open handoffs shows next to Manager inbox in the menu.
+open_handoffs = open_count()
 
 # Every page, grouped into sidebar sections. url_path is the page's address
 # (e.g. /policy), so a page can be bookmarked or linked to directly.
@@ -37,7 +43,8 @@ SECTIONS = {
     "Store team": [
         st.Page("app_pages/policy_assistant.py", title="Ask store policy",
                 icon=":material/help:", url_path="policy"),
-        st.Page("app_pages/manager_inbox.py", title="Manager inbox",
+        st.Page("app_pages/manager_inbox.py",
+                title=f"Manager inbox ({open_handoffs})" if open_handoffs else "Manager inbox",
                 icon=":material/inbox:", url_path="inbox"),
         st.Page("app_pages/assistant_insights.py", title="Assistant insights",
                 icon=":material/monitoring:", url_path="assistant-insights"),

@@ -59,6 +59,8 @@ SYNONYMS = {
     "punch": ["clock", "timecard"], "clocked": ["clock", "punch"],
     "markdown": ["clearance", "price"], "cheaper": ["price", "adjustment"],
     "harass": ["harassment"], "harassed": ["harassment"], "harassing": ["harassment"],
+    "touching": ["harassment"], "touched": ["harassment"], "uncomfortable": ["harassment"],
+    "creepy": ["harassment"], "bullying": ["harassment"], "racist": ["discrimination"],
     "outfit": ["dress"], "clothes": ["dress"], "shoes": ["footwear"], "sandals": ["footwear"],
     "fake": ["counterfeit"], "bill": ["bills"], "till": ["drawer", "register"],
     "short": ["variance"],
