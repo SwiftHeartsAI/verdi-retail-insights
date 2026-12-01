@@ -174,6 +174,14 @@ ui.header(
     "If it isn't sure, it asks a person.",
 )
 
+# A fold-out overview for anyone who wants to know more, like the one on
+# Sales insights. The text lives in about_policy.md in the repo root, so it
+# can be edited without code changes.
+ABOUT_PATH = ui.ROOT / "about_policy.md"
+if ABOUT_PATH.exists():
+    with st.expander("Business overview"):
+        st.markdown(ABOUT_PATH.read_text(encoding="utf-8"))
+
 # Example questions while the chat is empty, to get people started.
 picked = None
 if not st.session_state.policy_chat:
