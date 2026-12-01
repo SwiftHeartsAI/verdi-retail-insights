@@ -97,7 +97,7 @@ def column_formats(df: pd.DataFrame) -> dict:
 # Main page
 # --------------------------------------------------------------------------
 ui.header(
-    "Retail Insights Assistant",
+    "Sales insights",
     "Ask about sales in plain English. Get an answer, a table and a chart "
     "in seconds, with no waiting for a report.",
 )

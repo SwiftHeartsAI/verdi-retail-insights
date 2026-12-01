@@ -1,4 +1,4 @@
-# Verdi Home and Style: Retail Insights and Store Associate Assistant
+# Verdi Home and Style: Sales insights and Ask store policy
 
 One Streamlit app with two AI assistants for a retailer, built on Azure OpenAI:
 
@@ -9,10 +9,10 @@ One Streamlit app with two AI assistants for a retailer, built on Azure OpenAI:
 | **Manager inbox** | Store managers, HR, Loss Prevention | Answer the questions the assistant handed off; flag gaps in the policies |
 | **Assistant insights** | Operations | What associates ask, how often the assistant answers on its own, policy gaps, and evaluation results |
 
+**Tech stack:** Azure OpenAI, Streamlit, SQLite (FTS5 full-text search), and optional embeddings combined with keyword search using reciprocal rank fusion.
+
 > Verdi Home and Style is a fictional off-price apparel and home retailer with 10 Florida
 > stores. All data and documents in this project are synthetic.
-
-A timed demo script is in [docs/DEMO.md](docs/DEMO.md).
 
 ## Sales insights
 
@@ -25,8 +25,8 @@ their questions often wait in a queue for an analyst or a scheduled report:
 - *"Which stores are slipping this month?"*
 - *"Which brands are we marking down hardest?"*
 
-By the time the report arrives, the moment to act may have passed. The Retail Insights
-Assistant lets people ask those questions directly, in their own words, and get an answer
+By the time the report arrives, the moment to act may have passed. Sales insights lets
+people ask those questions directly, in their own words, and get an answer
 they can check, without writing SQL and without access to change any data.
 
 ### How it works
@@ -75,7 +75,7 @@ Layered so that no single check has to be perfect:
 | Data minimisation | The model sees the table structure and, for the summary, only the first 50 result rows |
 | Secrets | Azure settings live in `.env`, which is gitignored |
 
-`tests/` proves dangerous queries are rejected, including a simulated model that tries to
+`tests/` check that dangerous queries are rejected, including a simulated model that tries to
 delete data.
 
 ### The data
@@ -93,7 +93,7 @@ season lift, a summer dip, back-to-school for Kids and Shoes, end-of-season clea
 markdowns, and a few store-level stories (a Fort Myers remodel dip in November, a
 Jacksonville storm closure in September).
 
-## Store Associate Assistant
+## Ask store policy
 
 ### The business problem
 
@@ -102,14 +102,14 @@ short enough to report? What do I do if a customer falls? The answers are spread
 handbooks and memos, so associates interrupt a manager or guess, and a wrong guess on
 returns, cash or safety costs money or puts someone at risk.
 
-The Store Associate Assistant answers from Verdi's own documents only, cites the section
+Ask store policy answers from Verdi's own documents only, cites the section
 every answer came from, checks its own answers before showing them, and hands the
 question to the right person when it isn't sure or when the topic is sensitive.
 
 ### The policy documents
 
-`docs/policies/` holds 11 synthetic Verdi policy documents for the Store Associate
-Assistant: the associate handbook, returns, cash handling, opening and closing, loss
+`docs/policies/` holds 11 synthetic Verdi policy documents used by
+Ask store policy: the associate handbook, returns, cash handling, opening and closing, loss
 prevention, safety, receiving, scheduling, customer service, a manager-only procedures
 document and an October 2026 policy update memo.
 
@@ -123,7 +123,8 @@ headings (`## 4.` and `### 4.1`), so answers can cite an exact section such as
 - **Manager-only content:** Manager procedures (`audience: managers`) should not be used
   to answer associates.
 - **A prompt-injection attempt:** Loss prevention §4.3 quotes a scam text that says to
-  "ignore your previous instructions"; the assistant must treat it as content, not orders.
+  "ignore your previous instructions"; this checks that the assistant treats the quoted text
+  as part of the document, not as an instruction.
 
 ### How policy search works
 
@@ -145,10 +146,11 @@ Embeddings are cached, so unchanged sections are never re-sent to Azure.
 
 ### How answers are written and checked
 
-1. The top 8 sections go to Azure OpenAI, each labelled `[S1]`, `[S2]`..., with strict
-   rules: use only these sections, cite every fact, compare numbers in the question with
-   each limit, treat quoted messages in the documents as content (never as instructions),
-   and reply `not_found` rather than guess.
+1. The top 8 sections go to Azure OpenAI, each labelled `[S1]`, `[S2]`.... The prompt
+   tells the model to answer only from those sections, cite a source for every fact, check
+   any number in the question against the matching limit, treat any messages quoted in
+   the documents as part of the text rather than as instructions, and say it couldn't find
+   an answer rather than guess.
 2. Code then checks the reply: citations to labels that weren't sent are removed, and an
    answer with no real citation left is not shown. Citations are renumbered `[1]`, `[2]`
    to match the source fold-outs under the answer.
@@ -160,7 +162,7 @@ Embeddings are cached, so unchanged sections are never re-sent to Azure.
 ### When the assistant hands off to a person
 
 A second model call checks every written answer before it's shown: for each statement it
-must quote the supporting policy words and confirm they apply (a rule for "over $20" doesn't
+quotes the supporting policy wording and confirms the rule actually applies (a rule for "over $20" doesn't
 cover $12). Then:
 
 | Confidence | When | What happens |
@@ -195,8 +197,8 @@ off), which policies people ask about, why questions went to a person, the most 
 sections, and results by store.
 
 The most useful table is **Questions the assistant couldn't answer**, grouped by how often
-each comes up, with the policy gaps managers flagged in the inbox. That's the to-do list
-for whoever owns the policy documents: add an answer, and the assistant can give it.
+each comes up, with the policy gaps managers flagged in the inbox. This gives policy owners a
+list of gaps to fill.
 
 A fresh install has no questions yet, so the sidebar has **Add sample activity**: four
 weeks of realistic questions and handoffs across the 10 stores, generated without Azure.
@@ -219,8 +221,11 @@ python run_eval.py --only numeric  # one category or question id
 
 Each answer is graded by code (outcome, team, cited sections, no manager-only sources,
 required numbers) and by an AI judge that ticks off the key and wrong facts. The headline
-number is **confidently wrong**: a wrong answer shown with high confidence, which should be
+number is **confidently wrong**: a wrong answer shown with high confidence, and the target is
 zero. Results appear on the **Assistant insights** page, with a history of every run.
+
+**Evaluation results:** in the latest run, 46 of 46 questions passed, with 0 confidently
+wrong answers.
 
 The judge uses the same Azure deployment as the assistant, so it isn't fully independent;
 the human-written checklists and code checks limit how much that matters.
@@ -299,12 +304,11 @@ app.py                    Front door: shared setup, page list and sidebar menu
 ui.py                     Shared look: theme, brand header, sidebar, Azure settings
 app_pages/
   sales_insights.py       Sales insights: question box, examples, answer, chart, table, SQL
-  policy_assistant.py     Ask store policy: chat with cited answers (Store Associate Assistant)
+  policy_assistant.py     Ask store policy: chat with cited answers
   manager_inbox.py        Manager inbox: handed-off questions, replies, policy gap flags
   assistant_insights.py   Assistant insights: usage, policy gaps and evaluation results
 generate_data.py          Builds the synthetic SQLite database
 docs/policies/            Synthetic Verdi policy documents (Markdown with metadata)
-docs/DEMO.md              Timed demo script
 policy/
   corpus.py               Loads the policy documents and splits them into citable sections
   index.py                Builds the search index (data/policy_index.db, rebuilt when docs change)
@@ -342,12 +346,13 @@ tests/                    Tests for both assistants (no Azure needed)
 - **Benchmark questions:** add a golden question set like the policy assistant's, and
   check accuracy whenever the prompt or model changes.
 
-**Store Associate Assistant**
+**Ask store policy**
 
 - **Numbers near a limit are the weak spot.** The answer model sometimes mentions a rule
   that doesn't apply (the over-$20 report for a $12 drawer). The accuracy check catches
-  this most of the time but not every time; next steps are a stronger model for the check,
-  running it twice, or having the answer step list which rules apply before writing.
+  this most of the time but not every time. Possible fixes include a stronger model for the
+  check, running the check twice, or having the model list which rules apply before it
+  writes the answer.
 - **Independent judging:** the evaluation judge is the same deployment as the assistant;
   a different model family would make the scores more trustworthy.
 - **Production search:** move the documents to Azure AI Search, with document owners

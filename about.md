@@ -1,6 +1,6 @@
 #### What it is
 
-The Retail Insights Assistant is a web app that answers sales questions asked in plain English. A user types a question such as "Which stores had the biggest drop in sales month over month?" and gets back a one- or two-sentence answer, a chart and a table within seconds.
+Sales insights is a web app that answers sales questions asked in plain English. A user types a question such as "Which stores had the biggest drop in sales month over month?" and gets back a one- or two-sentence answer, a chart and a table within seconds.
 
 It is built for store managers and merchandisers who make daily calls on stock, markdowns and staffing. Today those questions often wait for an analyst or a scheduled report; the app lets people ask directly, without writing queries and without any ability to change data.
 

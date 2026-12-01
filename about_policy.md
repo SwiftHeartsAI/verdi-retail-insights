@@ -1,6 +1,6 @@
 #### What it is
 
-The Store Associate Assistant answers store policy and procedure questions asked in plain English. An associate types a question such as "How long does a customer have to get a price adjustment?" and gets a short answer within a few seconds, with the exact policy section it came from.
+Ask store policy answers policy and procedure questions asked in plain English. An associate types a question such as "How long does a customer have to get a price adjustment?" and gets a short answer within a few seconds, with the exact policy section it came from.
 
 It is built for store associates, who field policy questions all day, and for the managers they would otherwise interrupt. When the assistant isn't sure, or the topic is sensitive, it doesn't guess. It hands the question to the right person.
 
