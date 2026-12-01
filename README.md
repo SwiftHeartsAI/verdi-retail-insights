@@ -120,6 +120,20 @@ Before the assistant answers, it finds the policy sections that match the questi
 The index is a small SQLite file rebuilt automatically whenever a policy document changes.
 Embeddings are cached, so unchanged sections are never re-sent to Azure.
 
+### How answers are written and checked
+
+1. The top 8 sections go to Azure OpenAI, each labelled `[S1]`, `[S2]`..., with strict
+   rules: use only these sections, cite every fact, compare numbers in the question with
+   each limit, treat quoted messages in the documents as content (never as instructions),
+   and reply `not_found` rather than guess.
+2. Code then checks the reply: citations to labels that weren't sent are removed, and an
+   answer with no real citation left is not shown. Citations are renumbered `[1]`, `[2]`
+   to match the source fold-outs under the answer.
+3. A replaced rule is shown to the model only inside the newer section, so the model can
+   say "this changed from 7 to 14 days" but can never cite the old rule as current.
+4. If Azure is unavailable (or offline mode is on), the page shows the best matching
+   policy section word for word instead.
+
 ## How to run it
 
 Requires Python 3.11 to 3.13.
@@ -187,7 +201,7 @@ app.py                    Front door: shared setup, page list and sidebar menu
 ui.py                     Shared look: theme, brand header, sidebar, Azure settings
 app_pages/
   sales_insights.py       Sales insights: question box, examples, answer, chart, table, SQL
-  policy_assistant.py     Ask store policy (Store Associate Assistant, in progress)
+  policy_assistant.py     Ask store policy: chat with cited answers (Store Associate Assistant)
   manager_inbox.py        Handed-off questions for managers (in progress)
   assistant_insights.py   How the policy assistant is used (in progress)
 generate_data.py          Builds the synthetic SQLite database
@@ -196,6 +210,7 @@ policy/
   corpus.py               Loads the policy documents and splits them into citable sections
   index.py                Builds the search index (data/policy_index.db, rebuilt when docs change)
   retrieve.py             Hybrid search: keywords + meaning, role filter, newer rules win
+  answer.py               Cited answers from the search results, with citation checks
 insights/
   pipeline.py             The flow for one question (generate, check, run, summarise)
   llm.py                  Azure OpenAI calls and prompts

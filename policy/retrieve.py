@@ -30,7 +30,7 @@ import numpy as np
 
 from policy.index import INDEX_PATH, Embedder, default_embedder
 
-TOP_K = 5          # sections returned to the answer step
+TOP_K = 8          # sections sent to the answer step (they are short: 90 words at most)
 CANDIDATES = 20    # sections taken from each search before merging
 RRF_K = 60         # the standard reciprocal rank fusion constant
 
@@ -51,7 +51,8 @@ SYNONYMS = {
     "receipts": ["receipt"], "sick": ["call", "out"], "callout": ["call", "out"],
     "shoplifter": ["theft", "stealing"], "shoplifting": ["theft", "stealing"],
     "steal": ["theft", "stealing"], "stole": ["theft", "stealing"], "robbery": ["weapon", "violence"],
-    "hurt": ["injury", "injured"], "fell": ["injury", "spill"], "slipped": ["spill", "injury"],
+    "hurt": ["injury", "injured"], "fell": ["injury", "spill", "hurt"], "slipped": ["spill", "injury", "hurt"],
+    "fall": ["injury", "spill", "hurt"], "slip": ["spill", "injury", "hurt"],
     "hurricane": ["storm", "closure"], "storm": ["hurricane", "closure"],
     "paycheck": ["pay"], "overtime": ["pay"], "paid": ["pay"], "salary": ["pay"],
     "vacation": ["time", "off", "pto"], "pto": ["time", "off"],

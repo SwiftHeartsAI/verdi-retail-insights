@@ -60,6 +60,12 @@ def apply_theme() -> None:
                         padding:1.1rem 1.4rem; font-size:1.08rem; line-height:1.6; color:var(--ink);
                         margin:.5rem 0 1.25rem;}
 
+          /* "Not sure" card: amber, so it never looks like a real answer */
+          .handoff-card {background:#fbf3e2; border-left:3px solid #b7791f; border-radius:0;
+                         padding:1.1rem 1.4rem; font-size:1.02rem; line-height:1.6; color:#5c3d0b;
+                         margin:.5rem 0 1rem;}
+          div[data-testid="stChatMessage"] .answer-card {margin:.25rem 0 .75rem;}
+
           /* Example buttons: outlined, square, fill navy on hover */
           div[data-testid="stButton"] button {min-height:4.2rem; width:100%; border-radius:2px;
                 border:1px solid var(--ink); background:#fff; color:var(--ink); transition:all .15s;}
@@ -80,6 +86,7 @@ def apply_theme() -> None:
           .side-section {font-size:.68rem; letter-spacing:.18em; text-transform:uppercase;
                          color:var(--muted); font-weight:600; margin:1rem 0 .2rem;}
           div[data-testid="stPageLink"] a {border-radius:2px;}
+          section[data-testid="stSidebar"] div[data-testid="stButton"] button {min-height:auto;}
           div[data-testid="stExpander"] details {border-radius:2px;}
         </style>
         """,
