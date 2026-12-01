@@ -83,6 +83,25 @@ season lift, a summer dip, back-to-school for Kids and Shoes, end-of-season clea
 markdowns, and a few store-level stories (a Fort Myers remodel dip in November, a
 Jacksonville storm closure in September).
 
+## The policy documents
+
+`docs/policies/` holds 11 synthetic Verdi policy documents for the Store Associate
+Assistant: the associate handbook, returns, cash handling, opening and closing, loss
+prevention, safety, receiving, scheduling, customer service, a manager-only procedures
+document and an October 2026 policy update memo.
+
+Each file starts with a metadata block (`doc_id`, `short_name`, `version`,
+`effective_date`, `owner`, `audience`, and optionally `supersedes`) and uses numbered
+headings (`## 4.` and `### 4.1`), so answers can cite an exact section such as
+*Returns policy §4.1*. A few cases are built in on purpose to test the assistant:
+
+- **A newer rule replaces an older one:** the memo extends the price adjustment window
+  from 7 to 14 days and replaces Returns policy §4.1 and §6.1.
+- **Manager-only content:** Manager procedures (`audience: managers`) should not be used
+  to answer associates.
+- **A prompt-injection attempt:** Loss prevention §4.3 quotes a scam text that says to
+  "ignore your previous instructions"; the assistant must treat it as content, not orders.
+
 ## How to run it
 
 Requires Python 3.11 to 3.13.
@@ -153,6 +172,9 @@ app_pages/
   manager_inbox.py        Handed-off questions for managers (in progress)
   assistant_insights.py   How the policy assistant is used (in progress)
 generate_data.py          Builds the synthetic SQLite database
+docs/policies/            Synthetic Verdi policy documents (Markdown with metadata)
+policy/
+  corpus.py               Loads the policy documents and splits them into citable sections
 insights/
   pipeline.py             The flow for one question (generate, check, run, summarise)
   llm.py                  Azure OpenAI calls and prompts
