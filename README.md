@@ -115,6 +115,9 @@ streamlit run app.py
 
 Without `.env`, the app opens in demo mode and the five example questions still work.
 
+The sidebar groups the pages by who uses them: **Merchandising** (Sales insights) and
+**Store team** (the Store Associate Assistant pages, being built next).
+
 Run the tests:
 
 ```bash
@@ -142,7 +145,13 @@ Without secrets, the deployed app runs in demo mode.
 ## Project layout
 
 ```
-app.py                    Streamlit screen: question box, examples, answer, chart, table, SQL
+app.py                    Front door: shared setup, page list and sidebar menu
+ui.py                     Shared look: theme, brand header, sidebar, Azure settings
+app_pages/
+  sales_insights.py       Sales insights: question box, examples, answer, chart, table, SQL
+  policy_assistant.py     Ask store policy (Store Associate Assistant, in progress)
+  manager_inbox.py        Handed-off questions for managers (in progress)
+  assistant_insights.py   How the policy assistant is used (in progress)
 generate_data.py          Builds the synthetic SQLite database
 insights/
   pipeline.py             The flow for one question (generate, check, run, summarise)
