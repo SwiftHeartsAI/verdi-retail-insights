@@ -20,6 +20,10 @@ The body uses numbered headings: "## 4. Price adjustments" for a section and
 "### 4.1 Price adjustment window" for a subsection. Each subsection (or a
 section with no subsections) becomes one Section, which is what the assistant
 searches and cites, e.g. "Returns policy §4.1".
+
+Any text between the "# Title" line and the first numbered heading (an
+introduction, e.g. a store's opening hours) becomes section "0", cited as
+"Opening and closing, introduction".
 """
 
 from __future__ import annotations
@@ -96,7 +100,8 @@ def _split_sections(doc_id: str, body: str) -> list[Section]:
     """Cut the body into Sections at each ## and ### numbered heading."""
     sections: list[Section] = []
     parent_number = parent_heading = None
-    current = None   # the Section being filled, or None before the first heading
+    # Text before the first numbered heading is the introduction (section "0").
+    current = Section(doc_id, "0", "Introduction", "Introduction", "")
     buffer: list[str] = []
 
     def finish():
@@ -120,7 +125,9 @@ def _split_sections(doc_id: str, body: str) -> list[Section]:
                 raise ValueError(f"{doc_id}: subsection {number} is not under a matching ## section")
             current = Section(doc_id, number, m.group(2).strip(), parent_heading, "")
             buffer = []
-        elif current is not None:
+        elif line.startswith("# "):
+            continue  # the document title, already in the metadata
+        else:
             buffer.append(line)
     finish()
     # Keep only pieces that have text (an intro paragraph under a ## heading counts).

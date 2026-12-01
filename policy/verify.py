@@ -32,6 +32,14 @@ Split the answer into its separate statements. For each one:
 General knowledge never counts as support. Leaving out detail is fine; only wrong or
 unsupported statements fail.
 
+These count as supported:
+- A direct "Yes." or "No." that follows from the cited rules for this question (for
+  example "No." before a quoted rule that forbids it).
+- A statement that is true according to the sections, even if it isn't strictly needed,
+  EXCEPT a rule whose condition the question's situation doesn't meet (e.g. "variances over
+  $20 need a report" in an answer about $12). That misleads the associate: mark it unsupported.
+- A plain-words restatement of a rule that keeps its meaning and limits.
+
 Respond with JSON only:
 {"statements": [{"statement": "...", "quote": "...", "supported": true or false}],
  "supported": true only if every statement is supported,

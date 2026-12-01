@@ -60,7 +60,8 @@ SYNONYMS = {
     "markdown": ["clearance", "price"], "cheaper": ["price", "adjustment"],
     "harass": ["harassment"], "harassed": ["harassment"], "harassing": ["harassment"],
     "touching": ["harassment"], "touched": ["harassment"], "uncomfortable": ["harassment"],
-    "creepy": ["harassment"], "bullying": ["harassment"], "racist": ["discrimination"],
+    "creepy": ["harassment"], "bullying": ["harassment"], "racist": ["discrimination", "harassment"],
+    "sexist": ["harassment", "discrimination"], "jokes": ["harassment"],
     "outfit": ["dress"], "clothes": ["dress"], "shoes": ["footwear"], "sandals": ["footwear"],
     "fake": ["counterfeit"], "bill": ["bills"], "till": ["drawer", "register"],
     "short": ["variance"],
@@ -91,6 +92,8 @@ class Hit:
     @property
     def citation(self) -> str:
         """How the section is cited to associates, e.g. 'Returns policy §4.1'."""
+        if self.number == "0":
+            return f"{self.short_name}, introduction"
         return f"{self.short_name} §{self.number}"
 
 

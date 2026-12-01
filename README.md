@@ -164,6 +164,28 @@ the sections checked. The reply appears in the associate's chat, and managers ca
 press **Ask a manager** under any answer. Every question is logged (`data/assistant.db`,
 not in git) for the Assistant insights page.
 
+### Evaluation
+
+`evals/golden_questions.json` holds 46 questions written to test the risky cases: direct
+lookups, everyday wording, questions spanning two documents, rules replaced by the memo,
+numbers near a limit, questions the policies don't cover, sensitive topics, manager-only
+content, prompt injection and follow-ups. Each says what should happen (answer, handoff,
+or both), which team a handoff goes to, which sections should be cited, the key facts a
+correct answer must contain and the wrong facts it must never state.
+
+```bash
+python run_eval.py                 # everything, through Azure (a few minutes)
+python run_eval.py --only numeric  # one category or question id
+```
+
+Each answer is graded by code (outcome, team, cited sections, no manager-only sources,
+required numbers) and by an AI judge that ticks off the key and wrong facts. The headline
+number is **confidently wrong**: a wrong answer shown with high confidence, which should be
+zero. Results appear on the **Assistant insights** page, with a history of every run.
+
+The judge uses the same Azure deployment as the assistant, so it isn't fully independent;
+the human-written checklists and code checks limit how much that matters.
+
 ## How to run it
 
 Requires Python 3.11 to 3.13.
@@ -233,7 +255,7 @@ app_pages/
   sales_insights.py       Sales insights: question box, examples, answer, chart, table, SQL
   policy_assistant.py     Ask store policy: chat with cited answers (Store Associate Assistant)
   manager_inbox.py        Manager inbox: handed-off questions, replies, policy gap flags
-  assistant_insights.py   How the policy assistant is used (in progress)
+  assistant_insights.py   Assistant insights: evaluation results (usage reporting next)
 generate_data.py          Builds the synthetic SQLite database
 docs/policies/            Synthetic Verdi policy documents (Markdown with metadata)
 policy/
@@ -245,6 +267,11 @@ policy/
   triage.py               Sensitive topics (harassment, pay, injury...) and who they go to
   assistant.py            The decision: answer, answer with a caveat, or hand off
   store.py                Handoff tickets and the question log (data/assistant.db)
+  evaluate.py             Grades responses against the golden questions
+run_eval.py               Runs the evaluation and saves the results
+evals/
+  golden_questions.json   46 questions with expected outcomes, sources and facts
+  results/                latest.json (shown in the app) and history.jsonl (every run)
 insights/
   pipeline.py             The flow for one question (generate, check, run, summarise)
   llm.py                  Azure OpenAI calls and prompts

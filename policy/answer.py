@@ -52,6 +52,8 @@ Rules:
 - When the question includes a number (an amount, a number of days, a count), compare it
   with every limit in the sections, one by one, and apply only the rules whose limit it
   actually meets. For example, a rule "over $20" does not apply to $12.
+- Include only the rules that apply to the situation asked about. Leave out rules whose
+  conditions it doesn't meet, rather than mentioning them as if they apply.
 - Don't read between the lines. If the question names a role, amount or situation the
   sections don't mention, don't answer yes or no about it; say only what the sections
   directly state, or use "not_found" if that doesn't answer the question.
@@ -70,6 +72,8 @@ Also label the question:
   person's own pay, overtime or timecard problems; "accommodation" for their disability,
   medical, pregnancy, religious or leave needs; "injury" when anyone is or was hurt;
   "threat" for violence, weapons or threats; "theft" for suspected theft happening now.
+  Register drawers, cash counts, refunds and customer payments are not "pay": "pay" is only
+  about the person's own wages.
 
 Respond with JSON only:
 {"status": "answered" or "not_found", "answer": "...", "cited": ["S1", ...],

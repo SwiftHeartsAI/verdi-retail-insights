@@ -43,9 +43,14 @@ def default_embedder() -> tuple[Embedder | None, str]:
     return None, ""
 
 
+# Bump this whenever the way documents are split or stored changes, so
+# existing indexes are rebuilt even though the documents themselves didn't change.
+INDEX_FORMAT = "2"  # 2: document introductions indexed as section 0
+
+
 def corpus_fingerprint(folder: Path = POLICY_DIR) -> str:
-    """A short hash of every policy file, so any edit triggers a rebuild."""
-    h = hashlib.sha256()
+    """A short hash of every policy file (and the index format), so any edit triggers a rebuild."""
+    h = hashlib.sha256(INDEX_FORMAT.encode())
     for path in sorted(folder.glob("*.md")):
         h.update(path.name.encode())
         h.update(path.read_bytes())
