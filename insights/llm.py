@@ -168,3 +168,36 @@ def summarise_result(question: str, df: pd.DataFrame, max_rows: int = 50) -> str
         {"role": "user", "content": f"Question: {question}\n\nResult ({len(df)} rows, first {min(len(df), max_rows)} shown):\n{preview}"},
     ]
     return _chat(messages).strip()
+
+
+# --------------------------------------------------------------------------
+# Embeddings (used by the Store Associate Assistant's policy search)
+# --------------------------------------------------------------------------
+# An embedding turns text into a list of numbers so that texts with similar
+# meaning end up close together, e.g. "money back" lands near "refund". It
+# needs a separate Azure deployment of an embedding model (for example
+# text-embedding-3-small). Without one, policy search uses keywords only.
+EMBEDDING_SETTING = "AZURE_OPENAI_EMBEDDING_DEPLOYMENT"
+
+
+def embeddings_configured() -> bool:
+    """True when Azure is set up and an embedding deployment is named in .env."""
+    return is_configured() and bool(os.getenv(EMBEDDING_SETTING))
+
+
+def embedding_model() -> str:
+    """The embedding deployment name ("" when not configured)."""
+    return os.getenv(EMBEDDING_SETTING, "")
+
+
+def embed_texts(texts: list[str]) -> list[list[float]]:
+    """Return one embedding (list of floats) per text, in the same order."""
+    if not embeddings_configured():
+        raise LLMNotConfigured(f"Missing setting: {EMBEDDING_SETTING}")
+    client = _client()
+    vectors: list[list[float]] = []
+    # Send in batches of 64 to keep each request small.
+    for i in range(0, len(texts), 64):
+        response = client.embeddings.create(model=embedding_model(), input=texts[i:i + 64])
+        vectors += [item.embedding for item in response.data]
+    return vectors
