@@ -117,7 +117,7 @@ def load_azure_secrets() -> None:
     (unless already set).
     """
     try:
-        for name in [*llm.REQUIRED_SETTINGS, "AZURE_OPENAI_API_VERSION", llm.EMBEDDING_SETTING]:
+        for name in [*llm.REQUIRED_SETTINGS, "AZURE_OPENAI_API_VERSION"]:
             if name in st.secrets and not os.getenv(name):
                 os.environ[name] = str(st.secrets[name])
     except Exception:

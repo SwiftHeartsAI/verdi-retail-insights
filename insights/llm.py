@@ -22,12 +22,17 @@ from dotenv import load_dotenv
 # imported. Values already set in the environment are not overwritten.
 load_dotenv()
 
-# Without these three the app can't call Azure, so it runs in demo mode.
+# The embedding deployment that policy search uses on every question (see the
+# Embeddings section below).
+EMBEDDING_SETTING = "AZURE_OPENAI_EMBEDDING_DEPLOYMENT"
+
+# Without these four the app can't call Azure, so it runs in demo mode.
 # (AZURE_OPENAI_API_VERSION is optional and has a default below.)
 REQUIRED_SETTINGS = [
     "AZURE_OPENAI_ENDPOINT",
     "AZURE_OPENAI_API_KEY",
     "AZURE_OPENAI_DEPLOYMENT",
+    EMBEDDING_SETTING,
 ]
 
 # Instructions for writing SQL. {schema} is filled in with the text from
@@ -176,13 +181,13 @@ def summarise_result(question: str, df: pd.DataFrame, max_rows: int = 50) -> str
 # An embedding turns text into a list of numbers so that texts with similar
 # meaning end up close together, e.g. "money back" lands near "refund". It
 # needs a separate Azure deployment of an embedding model (for example
-# text-embedding-3-small). Without one, policy search uses keywords only.
-EMBEDDING_SETTING = "AZURE_OPENAI_EMBEDDING_DEPLOYMENT"
+# text-embedding-3-small), named by EMBEDDING_SETTING, which is required.
+# Policy search uses keywords only when Azure isn't set up at all (offline mode).
 
 
 def embeddings_configured() -> bool:
-    """True when Azure is set up and an embedding deployment is named in .env."""
-    return is_configured() and bool(os.getenv(EMBEDDING_SETTING))
+    """True when Azure is set up (the embedding deployment is one of the required settings)."""
+    return is_configured()
 
 
 def embedding_model() -> str:

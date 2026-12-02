@@ -138,3 +138,30 @@ def test_index_rebuilds_only_when_documents_change(tmp_path, monkeypatch):
     (docs / "handbook.md").write_text(src.read_text().replace("20% off", "25% off"))
     assert ensure_index(path, docs)["fingerprint"] != first["fingerprint"]
     assert index_info(path)["sections"] == first["sections"]
+
+
+def test_failed_embeddings_fall_back_to_keywords_and_retry(tmp_path, monkeypatch):
+    # Meaning search is required, so a failed embedding call is reported and
+    # tried again on the next load instead of being remembered as "keywords only".
+    import policy.index
+    calls = []
+
+    def broken_embed(texts):
+        calls.append(len(texts))
+        raise ConnectionError("Azure unreachable")
+
+    monkeypatch.setattr(policy.index, "default_embedder", lambda: (broken_embed, "fake"))
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    src = Path(__file__).resolve().parent.parent / "docs" / "policies" / "associate_handbook.md"
+    (docs / "handbook.md").write_text(src.read_text())
+    path = tmp_path / "idx.db"
+
+    info = ensure_index(path, docs)
+    assert info["embedding_model"] == "" and "Azure unreachable" in info["embedding_error"]
+    assert info["sections"] > 0                       # keyword search still works
+
+    monkeypatch.setattr(policy.index, "default_embedder", lambda: (fake_embed, "fake"))
+    info = ensure_index(path, docs)                   # Azure back: embeddings added
+    assert info["embedding_model"] == "fake" and "embedding_error" not in info
+    assert len(calls) == 1

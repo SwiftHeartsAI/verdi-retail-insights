@@ -6,7 +6,7 @@ search() runs up to two searches and merges them:
      section higher when it contains more of the question's rarer words.
      A small retail synonym list helps everyday wording ("money back") find
      policy wording ("refund").
-  2. Meaning search (when embeddings are set up): the question's embedding is
+  2. Meaning search (always, except in offline mode with no Azure): the question's embedding is
      compared with every section's embedding (cosine similarity).
 
 The two ranked lists are merged with reciprocal rank fusion: each section
@@ -148,8 +148,9 @@ def search(question: str, role: str = "associate", k: int = TOP_K,
            path: Path = INDEX_PATH, embed: Embedder | None | bool = True) -> list[Hit]:
     """Top k policy sections for the question, as seen by this role.
 
-    embed=True uses the Azure embedder from .env when the index has
-    embeddings; pass a function to use another (tests), or None for keywords only.
+    embed=True uses the Azure embedder from .env; pass a function to use
+    another (tests), or None for keywords only. If the embedding call fails,
+    the keyword results are still returned rather than nothing.
     """
     if role not in ROLES:
         raise ValueError(f"role must be one of {sorted(ROLES)}")

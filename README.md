@@ -9,7 +9,7 @@ One Streamlit app with two AI assistants for a retailer, built on Azure OpenAI:
 | **Manager inbox** | Store managers, HR, Loss Prevention | Answer the questions the assistant handed off; flag gaps in the policies |
 | **Assistant insights** | Operations | What associates ask, how often the assistant answers on its own, policy gaps, and evaluation results |
 
-**Tech stack:** Azure OpenAI, Streamlit, SQLite (FTS5 full-text search), and optional embeddings combined with keyword search using reciprocal rank fusion.
+**Tech stack:** Azure OpenAI, Streamlit, SQLite (FTS5 full-text search), and embeddings combined with keyword search using reciprocal rank fusion.
 
 > Verdi Home and Style is a fictional off-price apparel and home retailer with 10 Florida
 > stores. All data and documents in this project are synthetic.
@@ -128,15 +128,18 @@ headings (`## 4.` and `### 4.1`), so answers can cite an exact section such as
 
 ### How policy search works
 
-Before the assistant answers, it finds the policy sections that match the question:
+Before the assistant answers, it finds the policy sections that match the question, running
+two searches on every question:
 
-1. **Keyword search** (always on): SQLite's built-in full-text search (FTS5) with BM25
+1. **Keyword search**: SQLite's built-in full-text search (FTS5) with BM25
    ranking and word stemming, plus a short list of everyday-to-policy synonyms
    ("money back" finds "refund").
-2. **Meaning search** (optional): Azure OpenAI embeddings compare the question with every
-   section, so "are heels ok" finds the footwear rule even with no shared words. Turn it on
-   by adding an embedding deployment (for example `text-embedding-3-small`) and setting
-   `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` in `.env`.
+2. **Meaning search**: Azure OpenAI embeddings compare the question with every section, so
+   "are heels ok" finds the footwear rule even with no shared words. It uses the embedding
+   deployment named in `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` (for example
+   `text-embedding-3-small`). If the embedding call fails, the keyword results are still
+   used, so the associate always gets an answer; in offline mode (no Azure) search is
+   keywords only.
 3. The two rankings are merged with **reciprocal rank fusion**, then two rules apply:
    associates never see manager-only sections, and a section replaced by a newer memo is
    swapped for the memo's section (with the older rule attached for context).
@@ -253,7 +256,7 @@ cp .env.example .env
 | `AZURE_OPENAI_API_KEY` | your key |
 | `AZURE_OPENAI_DEPLOYMENT` | your deployment name, e.g. `gpt-4o-mini` |
 | `AZURE_OPENAI_API_VERSION` | `2024-10-21` |
-| `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` | optional, e.g. `text-embedding-3-small` (policy meaning search) |
+| `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` | e.g. `text-embedding-3-small` (policy meaning search) |
 
 Then start the app:
 
@@ -287,7 +290,6 @@ pytest -q
    AZURE_OPENAI_API_KEY = "your-key"
    AZURE_OPENAI_DEPLOYMENT = "your-deployment"
    AZURE_OPENAI_API_VERSION = "2024-10-21"
-   # optional, for policy meaning search:
    AZURE_OPENAI_EMBEDDING_DEPLOYMENT = "text-embedding-3-small"
    ```
 3. Deploy. On first start the app builds the sample sales database and the policy search

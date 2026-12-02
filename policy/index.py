@@ -13,7 +13,8 @@ with three parts:
                   so unchanged sections are never paid for twice
 
 ensure_index() is cheap to call on every page load: it only rebuilds when a
-policy document has changed, or when embeddings have just been switched on.
+policy document has changed, the embedding model has changed, or the last
+attempt to fetch embeddings failed.
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ from policy.corpus import Document, Section, load_corpus, superseded_sections
 INDEX_PATH = Path(__file__).resolve().parent.parent / "data" / "policy_index.db"
 
 # A function that turns a list of texts into a list of embeddings. Tests pass
-# a fake one; the app uses Azure (or None for keyword-only search).
+# a fake one; the app uses Azure (None only in offline mode, with no Azure at all).
 Embedder = Callable[[list[str]], list[list[float]]]
 
 
@@ -146,11 +147,8 @@ def build_index(path: Path = INDEX_PATH, folder: Path = POLICY_DIR,
                         (s.section_id, s.heading, s.parent_heading, d.short_name, s.text))
         con.executemany("INSERT INTO meta VALUES (?, ?)", [
             ("fingerprint", corpus_fingerprint(folder)),
-            # The model actually used ("" = keyword-only)...
+            # The model actually used ("" = keyword-only, offline mode).
             ("embedding_model", model if embed is not None else ""),
-            # ...and the one .env asked for, so a failed attempt isn't retried
-            # on every page load (only when the setting or documents change).
-            ("embedding_setting", model),
         ])
     con.close()
     return {"documents": len(docs), "sections": len(pairs), "embedded": embed is not None}
@@ -171,24 +169,26 @@ def index_info(path: Path = INDEX_PATH) -> dict:
 
 
 def ensure_index(path: Path = INDEX_PATH, folder: Path = POLICY_DIR) -> dict:
-    """Rebuild only when the documents or the embedding setting changed."""
+    """Rebuild when the documents or the embedding model changed, or embeddings are missing.
+
+    If Azure embeddings fail (network, wrong deployment name...), the index is
+    built keyword-only so search still works, and info["embedding_error"] says
+    why. Because the stored model then doesn't match .env, the next page load
+    tries again.
+    """
     embed, model = default_embedder()
     info = index_info(path)
     up_to_date = (info.get("fingerprint") == corpus_fingerprint(folder)
-                  and info.get("embedding_setting", "") == model)
-    if not up_to_date:
-        try:
-            build_index(path, folder, embed, model)
-        except Exception:
-            if embed is None:
-                raise
-            # Azure embeddings failed (network, wrong deployment name...):
-            # fall back to a keyword-only index rather than no search at all,
-            # remembering which setting was tried.
-            build_index(path, folder, None, "")
-            con = _connect(path)
-            with con:
-                con.execute("UPDATE meta SET value = ? WHERE key = 'embedding_setting'", (model,))
-            con.close()
+                  and info.get("embedding_model", "") == model)
+    if up_to_date:
+        return info
+    try:
+        build_index(path, folder, embed, model)
+    except Exception as e:
+        if embed is None:
+            raise
+        build_index(path, folder, None, "")
         info = index_info(path)
-    return info
+        info["embedding_error"] = f"{type(e).__name__}: {e}"[:200]
+        return info
+    return index_info(path)

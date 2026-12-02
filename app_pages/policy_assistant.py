@@ -34,7 +34,7 @@ from policy.assistant import HIGH, LOW, MEDIUM, Response, ask_a_person, respond
 from policy.index import ensure_index
 from policy.triage import STORE_MANAGER
 
-# Rebuilds the index only if a policy document (or the embedding setting) changed.
+# Rebuilds the index only if a policy document or the embedding model changed.
 index = ensure_index()
 meaning_search = bool(index.get("embedding_model"))
 azure_ready = llm.is_configured()
@@ -74,9 +74,13 @@ with st.sidebar:
     st.markdown(f"**{index.get('sections', 0)} policy sections** indexed")
     if meaning_search:
         st.caption(f"Search: keywords + meaning ({index['embedding_model']})")
+    elif index.get("embedding_error"):
+        st.warning("Meaning search is unavailable because the embedding deployment didn't "
+                   "respond, so search is using keywords only. Check "
+                   "AZURE_OPENAI_EMBEDDING_DEPLOYMENT in `.env`; the app tries again "
+                   "on the next page load.", icon="⚠️")
     else:
-        st.caption("Search: keywords only. Add AZURE_OPENAI_EMBEDDING_DEPLOYMENT "
-                   "to `.env` to also search by meaning.")
+        st.caption("Search: keywords only (offline mode: meaning search needs Azure).")
     st.caption("Synthetic policy documents for demonstration only.")
 
 role = role_label.lower()
